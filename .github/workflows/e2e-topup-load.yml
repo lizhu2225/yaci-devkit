@@ -36,7 +36,10 @@ jobs:
       - name: Download DevKit components
         working-directory: applications/cli
         run: |
-          java -jar build/libs/yaci-cli.jar download -c node yaci-store-jar
+          # No web server in this one-shot command; without it the Spring Boot
+          # MCP server keeps the JVM alive and the step hangs until the job
+          # timeout.
+          java -Dspring.main.web-application-type=none -jar build/libs/yaci-cli.jar download -c node yaci-store-jar
 
       - name: Run faucet top-up load test
         run: bash e2e-tests/topup-load-test.sh --restart --count 30 --ada 10 --timeout 60 --index-timeout 120 --cores 0,1
