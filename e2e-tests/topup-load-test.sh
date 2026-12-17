@@ -107,10 +107,16 @@ restart_devkit() {
 store_utxo_count() {
   local page=0 total=0 n
   while :; do
-    local body
-    body=$(curl -sf --max-time 20 "$STORE_URL/addresses/$ADDRESS/utxos?count=100&page=$page&order=asc") || {
+    local body code
+    code=$(curl -sS --max-time 20 -o "$LOG_DIR/.utxo_page.json" -w '%{http_code}' \
+        "$STORE_URL/addresses/$ADDRESS/utxos?count=100&page=$page&order=asc") || {
       echo "utxo query failed (page $page)" >&2; return 1;
     }
+    # An address that has never been funded is not indexed yet: the Store
+    # answers 404, which means zero UTxOs, not a query failure.
+    if [ "$code" = "404" ]; then echo "$total"; return 0; fi
+    [ "$code" = "200" ] || { echo "utxo query returned HTTP $code (page $page)" >&2; return 1; }
+    body=$(cat "$LOG_DIR/.utxo_page.json" 2>/dev/null)
     n=$(printf '%s' "$body" | python3 -c 'import json,sys
 d = json.load(sys.stdin)
 if not isinstance(d, list):
@@ -125,10 +131,16 @@ print(len(d))' 2>/dev/null) || { echo "utxo query returned non-array JSON" >&2; 
 }
 
 store_balance_lovelace() {
-  local body
-  body=$(curl -sf --max-time 20 "$STORE_URL/addresses/$ADDRESS/balance?address=$ADDRESS") || {
+  local body code
+  code=$(curl -sS --max-time 20 -o "$LOG_DIR/.balance.json" -w '%{http_code}' \
+      "$STORE_URL/addresses/$ADDRESS/balance?address=$ADDRESS") || {
     echo "balance query failed" >&2; return 1;
   }
+  # An address that has never been funded returns 404 from the Store; its
+  # balance is zero, and the test should still be able to start from it.
+  if [ "$code" = "404" ]; then echo 0; return 0; fi
+  [ "$code" = "200" ] || { echo "balance query returned HTTP $code" >&2; return 1; }
+  body=$(cat "$LOG_DIR/.balance.json" 2>/dev/null)
   printf '%s' "$body" | python3 -c 'import json,sys
 d = json.load(sys.stdin)
 amounts = d.get("amounts") if isinstance(d, dict) else None
