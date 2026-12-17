@@ -44,7 +44,10 @@ top-ups on a two-core devnet must not fail or hang, and every successful top-up 
 indexed UTxO in Yaci Store.
 
 It requires `curl`, `python3`, Java 21, a built CLI jar and downloaded devnet components
-(`java -jar applications/cli/build/libs/yaci-cli.jar download -c node yaci-store-jar`).
+(`java -jar applications/cli/build/libs/yaci-cli.jar download -c node yaci-store-jar yano`).
+`yano` is needed for the default companion node mode; without it `create-node` falls back to
+haskell-only, where PV11 protocol params carry no PlutusV2 cost model and the first top-up fails
+with `Plutus cost models update failed: null` (see bloxbean/yaci-devkit#184).
 
 ```shell
 # Fresh devnet pinned to processors 0,1 (the CI runner shape), 30 top-ups of 10 ADA
