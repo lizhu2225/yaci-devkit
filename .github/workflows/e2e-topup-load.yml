@@ -38,8 +38,11 @@ jobs:
         run: |
           # No web server in this one-shot command; without it the Spring Boot
           # MCP server keeps the JVM alive and the step hangs until the job
-          # timeout.
-          java -Dspring.main.web-application-type=none -jar build/libs/yaci-cli.jar download -c node yaci-store-jar
+          # timeout. yano is needed for the default companion node mode; without
+          # it create-node falls back to haskell-only, where PV11 protocol params
+          # return no PlutusV2 cost model and the first top-up hits the NPE in
+          # bloxbean/yaci-devkit#184.
+          java -Dspring.main.web-application-type=none -jar build/libs/yaci-cli.jar download -c node yaci-store-jar yano
 
       - name: Run faucet top-up load test
         run: bash e2e-tests/topup-load-test.sh --restart --count 30 --ada 10 --timeout 60 --index-timeout 120 --cores 0,1
