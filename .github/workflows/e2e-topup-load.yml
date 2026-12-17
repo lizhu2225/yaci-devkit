@@ -1,0 +1,51 @@
+name: Faucet Top-up Load Test
+
+# Regression coverage for bloxbean/yaci-devkit#221: faucet top-ups that fail or
+# hang under CPU pressure. Runs on a fresh devnet pinned to two CPUs with
+# taskset, performs repeated top-ups through the admin API and verifies that
+# Yaci Store indexes every resulting UTxO.
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'e2e-tests/topup-load-test.sh'
+      - 'e2e-tests/README.md'
+      - '.github/workflows/e2e-topup-load.yml'
+  workflow_dispatch:
+
+jobs:
+  topup-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build CLI
+        working-directory: applications/cli
+        run: ./gradlew clean build -x test
+
+      - name: Download DevKit components
+        working-directory: applications/cli
+        run: |
+          java -jar build/libs/yaci-cli.jar download -c node yaci-store-jar
+
+      - name: Run faucet top-up load test
+        run: bash e2e-tests/topup-load-test.sh --restart --count 30 --ada 10 --timeout 60 --index-timeout 120 --cores 0,1
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: topup-load-logs
+          path: |
+            e2e-tests/.logs/topup-load/
+            e2e-tests/.logs/devkit.log
